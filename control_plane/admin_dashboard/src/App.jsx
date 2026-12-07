@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { invokeFunction, supabase } from "./lib/supabase.js";
+import { envConfigured, invokeFunction, supabase } from "./lib/supabase.js";
 
 const TABS = [
   "assignments",
@@ -49,6 +49,12 @@ export default function App() {
   const token = session?.access_token;
 
   useEffect(() => {
+    if (!envConfigured || !supabase) {
+      setError(
+        "This Netlify build is missing VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY. Set them in Netlify → Site configuration → Environment variables, then trigger a new deploy.",
+      );
+      return undefined;
+    }
     supabase.auth.getSession().then(({ data }) => setSession(data.session ?? null));
     const { data: sub } = supabase.auth.onAuthStateChange((_event, next) => {
       setSession(next);
@@ -238,6 +244,29 @@ export default function App() {
     } finally {
       setBusy(false);
     }
+  }
+
+  if (!envConfigured) {
+    return (
+      <div className="app-shell">
+        <div className="brand">
+          <div>
+            <h1>BMAD Control Plane</h1>
+            <p>Admin UI is deployed, but Supabase env was not set at build time.</p>
+          </div>
+        </div>
+        <section className="panel login-panel">
+          <p className="error">
+            Set Netlify Site environment variables{" "}
+            <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code>, then
+            trigger a new deploy (Clear cache and deploy site).
+          </p>
+          <p className="meta">
+            Also add the Netlify URL under Supabase → Authentication → URL configuration.
+          </p>
+        </section>
+      </div>
+    );
   }
 
   if (!session) {
