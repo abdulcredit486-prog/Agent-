@@ -35,7 +35,7 @@ Deno.serve(async (req) => {
     const next_role_override = body.next_role
       ? String(body.next_role).trim().toLowerCase()
       : null;
-    // Next stage is NEVER automatic: admin must pass advance_next_stage=true.
+    // Next stage only when admin explicitly asks from the dashboard.
     const advance_next_stage = Boolean(body.advance_next_stage);
 
     if (!approval_id) return errorResponse("approval_id is required");

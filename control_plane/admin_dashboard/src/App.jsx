@@ -276,7 +276,7 @@ export default function App() {
       }
       refresh();
     } catch (err) {
-      setError(err.message);
+      setError(err instanceof Error ? err.message : String(err));
     } finally {
       setBusy(false);
     }
@@ -446,9 +446,9 @@ export default function App() {
         {tab === "approvals" ? (
           <div className="grid">
             <p className="meta">
-              Manual admin gate only. When an agent finishes, a <strong>pending</strong> row appears —
-              it is never auto-approved. Click <strong>Approve &amp; next stage</strong> here to approve
-              and hand work to the next BMAD role.
+              Manual admin gate only. Agent complete → <strong>pending</strong>. Click{" "}
+              <strong>Approve &amp; next stage</strong> here to approve and move work on — nothing
+              should auto-approve.
             </p>
             {rows.approvals.map((item) => (
               <article className="card" key={item.id}>
