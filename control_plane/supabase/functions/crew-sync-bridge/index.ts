@@ -139,6 +139,45 @@ async function syncOne(
   });
   if (linkErr) throw new Error(linkErr.message);
 
+  // When a crew task completes, auto-raise a pending approval for the admin SPA
+  // if this control task is tied to an assignment and no open gate exists yet.
+  if (status === "done" && controlTask?.assignment_id) {
+    const { data: openGate } = await control
+      .from(T.approvals)
+      .select("id, status")
+      .eq("task_id", controlTaskId)
+      .in("status", ["pending", "held"])
+      .limit(1)
+      .maybeSingle();
+
+    if (!openGate) {
+      const { data: appr, error: apprErr } = await control
+        .from(T.approvals)
+        .insert({
+          task_id: controlTaskId,
+          assignment_id: controlTask.assignment_id,
+          requested_by: claimedBy,
+          status: "pending",
+          reason: task.result
+            ? `Agent completed: ${task.result}`
+            : `Crew task ${task.key} completed — awaiting admin decision`,
+        })
+        .select("id")
+        .single();
+      if (apprErr) {
+        console.error("auto approval failed", apprErr);
+      } else {
+        await writeAudit(control, {
+          actor_handle: "edge:crew-sync-bridge",
+          action: "approval.request",
+          resource_type: "approval",
+          resource_id: appr.id,
+          payload: { task_id: controlTaskId, crew_key: task.key, auto: true },
+        });
+      }
+    }
+  }
+
   await writeAudit(control, {
     actor_handle: "edge:crew-sync-bridge",
     action: "crew.sync",

@@ -8,7 +8,7 @@ Deployed to the linked Supabase project. All functions require an `Authorization
 | `claim-task` | POST | `task_id`, `claimed_by` |
 | `complete-task` | POST | `task_id`, optional `request_approval`, `actor_user_id` |
 | `request-approval` | POST | `task_id` and/or `assignment_id`, optional `requested_by` |
-| `decide-approval` | POST | `approval_id`, `status` (`approved`\|`rejected`), optional `approver_user_id` |
+| `decide-approval` | POST | `approval_id`, `status` (`approved`\|`rejected`\|`held`), optional `approver_user_id`, `next_role`, `skip_next_stage` — approve advances BMAD chain |
 | `upsert-health` | POST | `subject_type`, `subject_id`, `status`, optional `detail` |
 | `team-snapshot` | GET/POST | none |
 | `crew-sync-bridge` | POST | optional `key` / `crew_task_id` / `limit` — mirror AI-Crew-Sync `public.tasks` |

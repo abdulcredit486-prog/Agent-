@@ -6,6 +6,14 @@ import {
   writeAudit,
   T,
 } from "../_shared/supabase.ts";
+import {
+  BmadRole,
+  NEXT_ROLE,
+  publishAssignmentToCrew,
+  publicClient,
+} from "../_shared/publish.ts";
+
+const DECISIONS = new Set(["approved", "rejected", "held"]);
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -22,10 +30,16 @@ Deno.serve(async (req) => {
     const status = body.status as string | undefined;
     const approver_user_id = (body.approver_user_id as string | undefined) ?? null;
     const reason = (body.reason as string | undefined) ?? "";
+    const actor_handle = (body.actor_handle as string | undefined) ?? null;
+    // Optional override for next role; default uses BMAD chain from assignment.role
+    const next_role_override = body.next_role
+      ? String(body.next_role).trim().toLowerCase()
+      : null;
+    const skip_next_stage = Boolean(body.skip_next_stage);
 
     if (!approval_id) return errorResponse("approval_id is required");
-    if (status !== "approved" && status !== "rejected") {
-      return errorResponse("status must be approved or rejected");
+    if (!status || !DECISIONS.has(status)) {
+      return errorResponse("status must be approved, rejected, or held");
     }
 
     const client = serviceClient();
@@ -36,7 +50,13 @@ Deno.serve(async (req) => {
       .maybeSingle();
     if (getErr) return errorResponse(getErr.message, 500);
     if (!existing) return errorResponse("approval not found", 404);
-    if (existing.status !== "pending") {
+
+    // pending → any decision; held → approved|rejected (resume)
+    if (existing.status === "pending") {
+      // ok
+    } else if (existing.status === "held" && (status === "approved" || status === "rejected")) {
+      // ok resume
+    } else {
       return errorResponse(`approval already ${existing.status}`, 409);
     }
 
@@ -47,41 +67,128 @@ Deno.serve(async (req) => {
         status,
         approver_user_id,
         reason: reason || existing.reason,
-        decided_at,
+        decided_at: status === "held" ? null : decided_at,
       })
       .eq("id", approval_id)
       .select("*")
       .single();
     if (error) return errorResponse(error.message, 500);
 
-    // If approved and linked to a claimed/open task that was waiting, leave task as done;
-    // if rejected and task still open/claimed, mark blocked.
+    let next_stage = null as Awaited<ReturnType<typeof publishAssignmentToCrew>> | null;
+    let pipeline_note = "";
+
     if (existing.task_id && status === "rejected") {
       await client
         .from(T.tasks)
         .update({ status: "blocked" })
         .eq("id", existing.task_id)
-        .in("status", ["open", "claimed", "blocked"]);
+        .in("status", ["open", "claimed", "blocked", "done"]);
+
+      // Mirror block onto crew task if linked
+      const { data: link } = await client
+        .from(T.crew_task_links)
+        .select("crew_task_id")
+        .eq("control_task_id", existing.task_id)
+        .maybeSingle();
+      if (link?.crew_task_id) {
+        const crew = publicClient();
+        await crew
+          .from("tasks")
+          .update({ status: "cancelled", result: reason || "rejected by admin" })
+          .eq("id", link.crew_task_id)
+          .in("status", ["open", "claimed"]);
+      }
+      pipeline_note = "rejected — task blocked; no next stage";
     }
 
-    if (existing.assignment_id && status === "approved") {
-      await client
-        .from(T.assignments)
-        .update({ status: "active" })
-        .eq("id", existing.assignment_id)
-        .eq("status", "draft");
+    if (status === "held") {
+      pipeline_note = "held — waiting; no next stage until approved";
+    }
+
+    if (status === "approved") {
+      let assignment = null as Record<string, unknown> | null;
+      if (existing.assignment_id) {
+        const { data: asg } = await client
+          .from(T.assignments)
+          .select("*")
+          .eq("id", existing.assignment_id)
+          .maybeSingle();
+        assignment = asg;
+        if (asg) {
+          await client
+            .from(T.assignments)
+            .update({ status: "completed" })
+            .eq("id", asg.id);
+        }
+      }
+
+      let priorKey: string | null = null;
+      if (existing.task_id) {
+        const { data: ctlTask } = await client
+          .from(T.tasks)
+          .select("key, title, description")
+          .eq("id", existing.task_id)
+          .maybeSingle();
+        priorKey = (ctlTask?.key as string | undefined) ?? null;
+      }
+
+      const currentRole = (assignment?.role as string | undefined) as BmadRole | undefined;
+      const nextRole = (
+        next_role_override ||
+        (currentRole ? NEXT_ROLE[currentRole] : null)
+      ) as BmadRole | null;
+
+      if (!skip_next_stage && nextRole) {
+        const baseTitle = String(assignment?.title ?? "Follow-on work").trim();
+        next_stage = await publishAssignmentToCrew(client, {
+          title: baseTitle,
+          description: String(assignment?.description ?? ""),
+          role: nextRole,
+          created_by: approver_user_id,
+          actor_handle,
+          prior_crew_key: priorKey,
+          extraDescription:
+            `Advanced after approval ${approval_id.slice(0, 8)}. ` +
+            `Previous role: ${currentRole ?? "unknown"}.`,
+          metadata: {
+            pipeline: true,
+            from_approval_id: approval_id,
+            from_role: currentRole ?? null,
+          },
+        });
+        pipeline_note = `approved — next stage published for ${nextRole} (${next_stage.crew_task.key})`;
+      } else if (!nextRole) {
+        pipeline_note = "approved — end of BMAD chain (tester); no further stage";
+      } else {
+        pipeline_note = "approved — next stage skipped";
+      }
     }
 
     await writeAudit(client, {
       actor_user_id: approver_user_id,
-      actor_handle: (body.actor_handle as string | undefined) ?? null,
+      actor_handle,
       action: `approval.${status}`,
       resource_type: "approval",
       resource_id: approval_id,
-      payload: { task_id: existing.task_id, assignment_id: existing.assignment_id },
+      payload: {
+        task_id: existing.task_id,
+        assignment_id: existing.assignment_id,
+        next_crew_key: next_stage?.crew_task.key ?? null,
+        pipeline_note,
+      },
     });
 
-    return jsonResponse({ item: data });
+    return jsonResponse({
+      item: data,
+      next_stage: next_stage
+        ? {
+            assignment_id: next_stage.assignment.id,
+            crew_task: next_stage.crew_task,
+            role: next_stage.assignment.role,
+          }
+        : null,
+      pipeline_note,
+    });
   } catch (err) {
     if (err instanceof AuthError) return errorResponse(err.message, 401);
     return errorResponse(err instanceof Error ? err.message : "unknown error", 500);

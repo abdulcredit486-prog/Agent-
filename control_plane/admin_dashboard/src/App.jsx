@@ -14,7 +14,7 @@ function badgeClass(status) {
   if (["ok", "approved", "done", "active", "completed"].includes(status)) {
     return "badge ok";
   }
-  if (["pending", "claimed", "blocked", "degraded", "draft"].includes(status)) {
+  if (["pending", "claimed", "blocked", "degraded", "draft", "held"].includes(status)) {
     return "badge warn";
   }
   if (["rejected", "down", "cancelled"].includes(status)) {
@@ -239,19 +239,37 @@ export default function App() {
     if (!token || !profile?.id) return;
     setBusy(true);
     setError("");
+    setNotice("");
     try {
-      await invokeFunction(
+      const data = await invokeFunction(
         "decide-approval",
         {
           approval_id: approvalId,
           status,
           approver_user_id: profile.id,
           actor_handle: profile.agent_handle || profile.primary_role,
-          reason: status === "approved" ? "approved in admin spa" : "rejected in admin spa",
+          reason:
+            status === "approved"
+              ? "approved in admin spa"
+              : status === "held"
+                ? "held in admin spa — waiting before next stage"
+                : "rejected in admin spa",
         },
         token,
       );
-      setNotice(`Approval ${status}.`);
+      const nextKey = data?.next_stage?.crew_task?.key;
+      const nextRole = data?.next_stage?.role;
+      if (status === "approved" && nextKey) {
+        setNotice(
+          `Approved — next stage for ${nextRole}: ${nextKey}. That agent can list_tasks / claim_task.`,
+        );
+      } else if (status === "held") {
+        setNotice("Held — no next stage yet. Approve later to advance the pipeline.");
+      } else if (data?.pipeline_note) {
+        setNotice(data.pipeline_note);
+      } else {
+        setNotice(`Approval ${status}.`);
+      }
       refresh();
     } catch (err) {
       setError(err.message);
@@ -423,17 +441,36 @@ export default function App() {
 
         {tab === "approvals" ? (
           <div className="grid">
+            <p className="meta">
+              Pipeline: approve advances to the next BMAD role (po→ba→developer→tester). Hold pauses.
+              Reject blocks. Pending gates appear when an agent completes a Crew-Sync task linked to an
+              assignment.
+            </p>
             {rows.approvals.map((item) => (
               <article className="card" key={item.id}>
                 <h3>Approval {item.id.slice(0, 8)}</h3>
                 <p>{item.reason || "No reason"}</p>
+                <p className="meta">
+                  task {item.task_id ? item.task_id.slice(0, 8) : "—"} · assignment{" "}
+                  {item.assignment_id ? item.assignment_id.slice(0, 8) : "—"}
+                </p>
                 <div className="row">
                   <span className={badgeClass(item.status)}>{item.status}</span>
-                  {item.status === "pending" ? (
+                  {item.status === "pending" || item.status === "held" ? (
                     <>
                       <button type="button" disabled={busy} onClick={() => decide(item.id, "approved")}>
-                        Approve
+                        Approve → next stage
                       </button>
+                      {item.status === "pending" ? (
+                        <button
+                          type="button"
+                          className="secondary"
+                          disabled={busy}
+                          onClick={() => decide(item.id, "held")}
+                        >
+                          Hold
+                        </button>
+                      ) : null}
                       <button
                         type="button"
                         className="secondary"

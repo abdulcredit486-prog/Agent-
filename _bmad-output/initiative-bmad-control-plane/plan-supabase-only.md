@@ -168,11 +168,14 @@ Agent (Cursor)
 3. On finish → `complete-task`; if gated → `request-approval`.
 4. SPA shows pending approval live.
 
-### C — Human approval
-1. Approver uses Approvals view in SPA.
-2. Calls `decide-approval`.
-3. Function updates approval + related task/assignment + audit.
-4. Realtime continues the workflow.
+### C — Human approval + next stage
+1. Agent completes Crew-Sync task → bridge (or `complete-task` with `request_approval`) creates **pending** approval.
+2. Approver uses Approvals view: **Approve → next stage**, **Hold**, or **Reject**.
+3. `decide-approval`:
+   - **approved** → completes current assignment; publishes next BMAD role task (po→ba→developer→tester) via shared publish helper
+   - **held** → pauses; no next stage until later approve
+   - **rejected** → blocks task; no next stage
+4. Realtime refreshes SPA; next-role agent `list_tasks` / `claim_task`.
 
 ### D — Health
 1. Heartbeat → `upsert-health`.

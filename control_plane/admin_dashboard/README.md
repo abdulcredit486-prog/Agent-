@@ -67,6 +67,15 @@ Opening the Storage public `index.html` shows raw HTML: Storage serves `.html` a
 
 So the tester laptop can `list_tasks` / `claim_task` after you publish with role `tester`.
 
+### Approval pipeline
+
+1. Agent claims/completes the Crew-Sync task.  
+2. Bridge auto-creates a **pending** approval (or agent calls `request-approval`).  
+3. Admin on **Approvals**:
+   - **Approve → next stage** — marks stage done and publishes the next role (po→ba→developer→tester)  
+   - **Hold** — pause; approve later to advance  
+   - **Reject** — block; no next stage
+
 ## Seed login
 
 - `po@example.com`
