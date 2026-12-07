@@ -154,10 +154,13 @@ Agent (Cursor)
 ## End-to-end flows
 
 ### A — Assign work
-1. PO opens Admin SPA (Storage URL) and signs in.
-2. Creates `assignments` (+ optional `tasks`) via PostgREST.
-3. Realtime updates other open sessions.
-4. Audit recorded.
+1. PO opens Admin SPA (Netlify or local Vite) and signs in.
+2. **Create assignment** calls Edge Function `publish-assignment`:
+   - inserts `control_plane.assignments`
+   - creates an **open** AI-Crew-Sync `public.tasks` row (Cursor agents can `list_tasks` / `claim_task`)
+   - mirrors `control_plane.tasks` + `crew_task_links`
+3. Realtime updates other open SPA sessions.
+4. Audit recorded (`assignment.publish`).
 
 ### B — Agent executes
 1. Developer Cursor claims work on AI-Crew-Sync.

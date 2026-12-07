@@ -12,6 +12,7 @@ Deployed to the linked Supabase project. All functions require an `Authorization
 | `upsert-health` | POST | `subject_type`, `subject_id`, `status`, optional `detail` |
 | `team-snapshot` | GET/POST | none |
 | `crew-sync-bridge` | POST | optional `key` / `crew_task_id` / `limit` — mirror AI-Crew-Sync `public.tasks` |
+| `publish-assignment` | POST | `title`, `role`, optional `description`, `created_by` — creates assignment **and** open Crew-Sync task |
 | `spa-router` | GET/POST | returns Admin SPA Storage URL |
 
 Base URL: `https://itqygswtsjuncikmykty.supabase.co/functions/v1/<name>`
@@ -24,7 +25,8 @@ Functions read/write via `public.cp_*` views (backed by `control_plane.*`).
 SUPABASE_YES=1 supabase functions deploy --workdir control_plane \
   --project-ref itqygswtsjuncikmykty \
   register-laptop claim-task complete-task request-approval \
-  decide-approval upsert-health team-snapshot
+  decide-approval upsert-health team-snapshot crew-sync-bridge \
+  publish-assignment spa-router
 ```
 
 `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are injected automatically by the Edge runtime.

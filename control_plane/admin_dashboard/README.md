@@ -56,6 +56,17 @@ netlify deploy --build --prod
 
 Opening the Storage public `index.html` shows raw HTML: Storage serves `.html` as `text/plain` with CSP sandbox. Keep the bucket for artifact backup if you want; do **not** use it as the human dashboard URL.
 
+## Assignments → Cursor agents
+
+**Create assignment** calls Edge Function `publish-assignment`, which:
+
+1. Inserts a control-plane assignment  
+2. Creates an **open** AI-Crew-Sync `public.tasks` row (what Cursor agents see)  
+3. Mirrors a `control_plane.tasks` row + link  
+4. Best-effort DM to the matching role agent (e.g. `tester`)
+
+So the tester laptop can `list_tasks` / `claim_task` after you publish with role `tester`.
+
 ## Seed login
 
 - `po@example.com`

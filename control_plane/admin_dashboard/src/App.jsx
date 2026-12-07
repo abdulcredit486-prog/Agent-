@@ -201,24 +201,38 @@ export default function App() {
       setError("Your Auth user is not linked to a control_plane user yet.");
       return;
     }
-    setBusy(true);
-    setError("");
-    const { error: err } = await supabase.from("cp_assignments").insert({
-      title: newAssignment.title.trim(),
-      description: newAssignment.description.trim(),
-      role: newAssignment.role,
-      status: "active",
-      created_by: profile.id,
-      assignee_user_id: profile.id,
-    });
-    setBusy(false);
-    if (err) {
-      setError(err.message);
+    if (!token) {
+      setError("Missing session token — sign in again.");
       return;
     }
-    setNotice("Assignment created.");
-    setNewAssignment({ title: "", description: "", role: "developer" });
-    refresh();
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const data = await invokeFunction(
+        "publish-assignment",
+        {
+          title: newAssignment.title.trim(),
+          description: newAssignment.description.trim(),
+          role: newAssignment.role,
+          created_by: profile.id,
+          actor_handle: profile.agent_handle || profile.primary_role,
+        },
+        token,
+      );
+      const key = data?.crew_task?.key;
+      setNotice(
+        key
+          ? `Assignment published to Crew-Sync as ${key}. The ${newAssignment.role} agent can list_tasks / claim_task.`
+          : "Assignment published.",
+      );
+      setNewAssignment({ title: "", description: "", role: "developer" });
+      refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Publish failed");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function decide(approvalId, status) {
