@@ -139,8 +139,8 @@ async function syncOne(
   });
   if (linkErr) throw new Error(linkErr.message);
 
-  // When a crew task completes, auto-raise a pending approval for the admin SPA
-  // if this control task is tied to an assignment and no open gate exists yet.
+  // When a crew task completes, open a PENDING gate for the admin SPA.
+  // Never auto-approve — only a PO/admin clicking Decide in the dashboard can.
   if (status === "done" && controlTask?.assignment_id) {
     const { data: openGate } = await control
       .from(T.approvals)
@@ -165,14 +165,19 @@ async function syncOne(
         .select("id")
         .single();
       if (apprErr) {
-        console.error("auto approval failed", apprErr);
+        console.error("pending approval insert failed", apprErr);
       } else {
         await writeAudit(control, {
           actor_handle: "edge:crew-sync-bridge",
           action: "approval.request",
           resource_type: "approval",
           resource_id: appr.id,
-          payload: { task_id: controlTaskId, crew_key: task.key, auto: true },
+          payload: {
+            task_id: controlTaskId,
+            crew_key: task.key,
+            pending_only: true,
+            auto_approved: false,
+          },
         });
       }
     }

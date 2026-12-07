@@ -1,7 +1,7 @@
 import { corsHeaders, errorResponse, jsonResponse } from "../_shared/cors.ts";
 import {
   AuthError,
-  requireAuthHeader,
+  requireHumanApprover,
   serviceClient,
   writeAudit,
   T,
@@ -24,18 +24,19 @@ Deno.serve(async (req) => {
   }
 
   try {
-    requireAuthHeader(req);
+    // Manual admin gate only — agents / service role cannot decide.
+    const approver = await requireHumanApprover(req);
     const body = await req.json();
     const approval_id = body.approval_id as string | undefined;
     const status = body.status as string | undefined;
-    const approver_user_id = (body.approver_user_id as string | undefined) ?? null;
     const reason = (body.reason as string | undefined) ?? "";
-    const actor_handle = (body.actor_handle as string | undefined) ?? null;
-    // Optional override for next role; default uses BMAD chain from assignment.role
+    const actor_handle =
+      (body.actor_handle as string | undefined) ?? approver.primary_role;
     const next_role_override = body.next_role
       ? String(body.next_role).trim().toLowerCase()
       : null;
-    const skip_next_stage = Boolean(body.skip_next_stage);
+    // Next stage is NEVER automatic: admin must pass advance_next_stage=true.
+    const advance_next_stage = Boolean(body.advance_next_stage);
 
     if (!approval_id) return errorResponse("approval_id is required");
     if (!status || !DECISIONS.has(status)) {
@@ -51,7 +52,6 @@ Deno.serve(async (req) => {
     if (getErr) return errorResponse(getErr.message, 500);
     if (!existing) return errorResponse("approval not found", 404);
 
-    // pending → any decision; held → approved|rejected (resume)
     if (existing.status === "pending") {
       // ok
     } else if (existing.status === "held" && (status === "approved" || status === "rejected")) {
@@ -65,7 +65,7 @@ Deno.serve(async (req) => {
       .from(T.approvals)
       .update({
         status,
-        approver_user_id,
+        approver_user_id: approver.control_user_id,
         reason: reason || existing.reason,
         decided_at: status === "held" ? null : decided_at,
       })
@@ -84,7 +84,6 @@ Deno.serve(async (req) => {
         .eq("id", existing.task_id)
         .in("status", ["open", "claimed", "blocked", "done"]);
 
-      // Mirror block onto crew task if linked
       const { data: link } = await client
         .from(T.crew_task_links)
         .select("crew_task_id")
@@ -98,11 +97,11 @@ Deno.serve(async (req) => {
           .eq("id", link.crew_task_id)
           .in("status", ["open", "claimed"]);
       }
-      pipeline_note = "rejected — task blocked; no next stage";
+      pipeline_note = "rejected by admin — task blocked; no next stage";
     }
 
     if (status === "held") {
-      pipeline_note = "held — waiting; no next stage until approved";
+      pipeline_note = "held by admin — waiting; no next stage until approved";
     }
 
     if (status === "approved") {
@@ -138,17 +137,17 @@ Deno.serve(async (req) => {
         (currentRole ? NEXT_ROLE[currentRole] : null)
       ) as BmadRole | null;
 
-      if (!skip_next_stage && nextRole) {
+      if (advance_next_stage && nextRole) {
         const baseTitle = String(assignment?.title ?? "Follow-on work").trim();
         next_stage = await publishAssignmentToCrew(client, {
           title: baseTitle,
           description: String(assignment?.description ?? ""),
           role: nextRole,
-          created_by: approver_user_id,
+          created_by: approver.control_user_id,
           actor_handle,
           prior_crew_key: priorKey,
           extraDescription:
-            `Advanced after approval ${approval_id.slice(0, 8)}. ` +
+            `Advanced after manual admin approval ${approval_id.slice(0, 8)}. ` +
             `Previous role: ${currentRole ?? "unknown"}.`,
           metadata: {
             pipeline: true,
@@ -156,16 +155,18 @@ Deno.serve(async (req) => {
             from_role: currentRole ?? null,
           },
         });
-        pipeline_note = `approved — next stage published for ${nextRole} (${next_stage.crew_task.key})`;
-      } else if (!nextRole) {
-        pipeline_note = "approved — end of BMAD chain (tester); no further stage";
+        pipeline_note =
+          `approved by admin — next stage published for ${nextRole} (${next_stage.crew_task.key})`;
+      } else if (advance_next_stage && !nextRole) {
+        pipeline_note = "approved by admin — end of BMAD chain; no further stage";
       } else {
-        pipeline_note = "approved — next stage skipped";
+        pipeline_note =
+          "approved by admin — next stage NOT sent (use Approve & next stage to advance)";
       }
     }
 
     await writeAudit(client, {
-      actor_user_id: approver_user_id,
+      actor_user_id: approver.control_user_id,
       actor_handle,
       action: `approval.${status}`,
       resource_type: "approval",
@@ -174,7 +175,9 @@ Deno.serve(async (req) => {
         task_id: existing.task_id,
         assignment_id: existing.assignment_id,
         next_crew_key: next_stage?.crew_task.key ?? null,
+        advance_next_stage,
         pipeline_note,
+        manual_admin: true,
       },
     });
 

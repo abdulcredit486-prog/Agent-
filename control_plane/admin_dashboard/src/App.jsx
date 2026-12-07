@@ -235,7 +235,7 @@ export default function App() {
     }
   }
 
-  async function decide(approvalId, status) {
+  async function decide(approvalId, status, { advanceNextStage = false } = {}) {
     if (!token || !profile?.id) return;
     setBusy(true);
     setError("");
@@ -246,14 +246,16 @@ export default function App() {
         {
           approval_id: approvalId,
           status,
-          approver_user_id: profile.id,
           actor_handle: profile.agent_handle || profile.primary_role,
+          advance_next_stage: Boolean(advanceNextStage),
           reason:
             status === "approved"
-              ? "approved in admin spa"
+              ? advanceNextStage
+                ? "approved + next stage by admin"
+                : "approved by admin (manual)"
               : status === "held"
-                ? "held in admin spa — waiting before next stage"
-                : "rejected in admin spa",
+                ? "held by admin"
+                : "rejected by admin",
         },
         token,
       );
@@ -261,10 +263,12 @@ export default function App() {
       const nextRole = data?.next_stage?.role;
       if (status === "approved" && nextKey) {
         setNotice(
-          `Approved — next stage for ${nextRole}: ${nextKey}. That agent can list_tasks / claim_task.`,
+          `Approved and sent to ${nextRole}: ${nextKey}. That agent can list_tasks / claim_task.`,
         );
+      } else if (status === "approved") {
+        setNotice("Approved by admin. Next stage was not sent — use Approve & next stage when ready.");
       } else if (status === "held") {
-        setNotice("Held — no next stage yet. Approve later to advance the pipeline.");
+        setNotice("Held by admin — still waiting on your decision.");
       } else if (data?.pipeline_note) {
         setNotice(data.pipeline_note);
       } else {
@@ -442,9 +446,9 @@ export default function App() {
         {tab === "approvals" ? (
           <div className="grid">
             <p className="meta">
-              Pipeline: approve advances to the next BMAD role (po→ba→developer→tester). Hold pauses.
-              Reject blocks. Pending gates appear when an agent completes a Crew-Sync task linked to an
-              assignment.
+              Approvals are manual (PO/admin only). Completing a task only creates a pending gate —
+              nothing is auto-approved. Use Approve, or Approve &amp; next stage when you want the next
+              BMAD role to get work.
             </p>
             {rows.approvals.map((item) => (
               <article className="card" key={item.id}>
@@ -458,8 +462,19 @@ export default function App() {
                   <span className={badgeClass(item.status)}>{item.status}</span>
                   {item.status === "pending" || item.status === "held" ? (
                     <>
-                      <button type="button" disabled={busy} onClick={() => decide(item.id, "approved")}>
-                        Approve → next stage
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => decide(item.id, "approved", { advanceNextStage: false })}
+                      >
+                        Approve
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => decide(item.id, "approved", { advanceNextStage: true })}
+                      >
+                        Approve &amp; next stage
                       </button>
                       {item.status === "pending" ? (
                         <button
