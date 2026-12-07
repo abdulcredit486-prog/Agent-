@@ -47,20 +47,46 @@ Deno.serve(async (req) => {
     if (error) return errorResponse(error.message, 500);
 
     let approval = null;
-    if (request_approval) {
-      const { data: appr, error: apprErr } = await client
+    // Always pending only — never approve here. Admin dashboard decides.
+    if (request_approval || existing.assignment_id) {
+      const rawReason = String(body.reason ?? "").trim();
+      const reason = rawReason && !/^approved\b/i.test(rawReason)
+        ? rawReason
+        : `Pending admin decision for task ${existing.key} — do not auto-approve`;
+
+      const { data: openGate } = await client
         .from(T.approvals)
-        .insert({
-          task_id,
-          assignment_id: existing.assignment_id,
-          requested_by: actor_user_id,
-          status: "pending",
-          reason: (body.reason as string | undefined) ?? "completion gate",
-        })
-        .select("*")
-        .single();
-      if (apprErr) return errorResponse(apprErr.message, 500);
-      approval = appr;
+        .select("id, status")
+        .eq("task_id", task_id)
+        .in("status", ["pending", "held"])
+        .limit(1)
+        .maybeSingle();
+
+      if (openGate) {
+        approval = openGate;
+      } else {
+        const { data: appr, error: apprErr } = await client
+          .from(T.approvals)
+          .insert({
+            task_id,
+            assignment_id: existing.assignment_id,
+            requested_by: actor_user_id,
+            status: "pending",
+            reason,
+          })
+          .select("*")
+          .single();
+        if (apprErr) return errorResponse(apprErr.message, 500);
+        approval = appr;
+        await writeAudit(client, {
+          actor_user_id,
+          actor_handle,
+          action: "approval.request",
+          resource_type: "approval",
+          resource_id: appr.id,
+          payload: { task_id, pending_only: true, auto_approved: false },
+        });
+      }
     }
 
     await writeAudit(client, {

@@ -43,3 +43,10 @@ Workspace holding two separate apps: `todo.py` (Python 3 stdlib CLI) and `task_m
 - Architecture / plan: `_bmad-output/initiative-bmad-control-plane/plan-supabase-only.md`
 - Env template: `control_plane/.env.example` (never commit `.env`)
 
+### Approval rules for ALL agents (developer / tester / etc.)
+
+- Saying a task is **completed** means: finish the Crew-Sync task and leave a **pending** approval for the human admin. It does **NOT** mean approve.
+- **Never** call `decide-approval`. **Never** sign in as `po@example.com` / PO. **Never** mark `cp_approvals` as approved/rejected/held.
+- Only the human on the Admin Dashboard clicks **Approve & next stage** / Hold / Reject.
+- When the user says “completed”, use `complete_task` (and/or control-plane complete with `request_approval`) so status stays **pending** until the dashboard.
+
