@@ -248,14 +248,15 @@ export default function App() {
           status,
           actor_handle: profile.agent_handle || profile.primary_role,
           advance_next_stage: Boolean(advanceNextStage),
+          // Do not use "Approved: …" — that pattern is blocked (agent scripts).
           reason:
             status === "approved"
               ? advanceNextStage
-                ? "approved + next stage by admin"
-                : "approved by admin (manual)"
+                ? "admin dashboard: approve and next stage"
+                : "admin dashboard: approve"
               : status === "held"
-                ? "held by admin"
-                : "rejected by admin",
+                ? "admin dashboard: hold"
+                : "admin dashboard: reject",
         },
         token,
       );

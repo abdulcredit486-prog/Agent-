@@ -41,7 +41,7 @@ python3 control_plane/bridge/crew_bridge.py sync --key e2e-phase6-1
 
 # dashboard UI (Storage HTML URL will show source — use local Vite)
 cd control_plane/admin_dashboard && npm run dev -- --host 127.0.0.1 --port 5173
-# open http://127.0.0.1:5173/  (po@example.com / ControlPlane-Demo-2026!)
+# open http://127.0.0.1:5173/  (po@example.com + local human-only password)
 ```
 
 Optional live MCP agents: open Cursor windows for `po`, `ba`, `developer`, `tester` on AI-Crew-Sync to clear the PARTIAL on item 1.

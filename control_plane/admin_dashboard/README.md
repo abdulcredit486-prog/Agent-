@@ -83,5 +83,5 @@ So the tester laptop can `list_tasks` / `claim_task` after you publish with role
 - `developer@example.com`
 - `tester@example.com`
 
-Default demo password: `ControlPlane-Demo-2026!`  
-(override with `CONTROL_PLANE_DEMO_PASSWORD` when recreating Auth users)
+Demo password: keep local/human-only (do **not** put it in agent prompts or curl scripts).  
+Rotate it if a developer agent used `po@example.com` to call `decide-approval`.

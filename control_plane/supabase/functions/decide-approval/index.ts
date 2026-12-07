@@ -26,6 +26,16 @@ Deno.serve(async (req) => {
   try {
     // Manual admin gate only — agents / service role cannot decide.
     const approver = await requireHumanApprover(req);
+
+    // Block curl/tool-call scripts used by developer agents that log in as PO.
+    // Admin SPA always sends X-BMAD-Dashboard: 1 (see admin_dashboard/src/lib/supabase.js).
+    if (req.headers.get("X-BMAD-Dashboard") !== "1") {
+      return errorResponse(
+        "Approvals can only be decided from the Admin Dashboard UI (developer tool calls are blocked)",
+        403,
+      );
+    }
+
     const body = await req.json();
     const approval_id = body.approval_id as string | undefined;
     const status = body.status as string | undefined;
@@ -37,6 +47,14 @@ Deno.serve(async (req) => {
       : null;
     // Next stage only when admin explicitly asks from the dashboard.
     const advance_next_stage = Boolean(body.advance_next_stage);
+
+    // Developer agents often POST reason "Approved: … completed on developer side".
+    if (/^approved\s*:/i.test(reason.trim())) {
+      return errorResponse(
+        "Rejected agent-style approval reason. Use the Admin Dashboard Approve button instead.",
+        403,
+      );
+    }
 
     if (!approval_id) return errorResponse("approval_id is required");
     if (!status || !DECISIONS.has(status)) {

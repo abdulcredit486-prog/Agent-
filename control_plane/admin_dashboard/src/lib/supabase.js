@@ -32,13 +32,18 @@ export async function invokeFunction(name, body, accessToken) {
   if (!envConfigured) {
     throw new Error("Supabase env is not configured for this build.");
   }
+  const headers = {
+    Authorization: `Bearer ${accessToken}`,
+    apikey: anon,
+    "Content-Type": "application/json",
+  };
+  // Marks real Admin SPA calls so developer curl/tool scripts cannot decide-approval.
+  if (name === "decide-approval") {
+    headers["X-BMAD-Dashboard"] = "1";
+  }
   const res = await fetch(`${FUNCTIONS}/${name}`, {
     method: "POST",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      apikey: anon,
-      "Content-Type": "application/json",
-    },
+    headers,
     body: JSON.stringify(body ?? {}),
   });
   const data = await res.json().catch(() => ({}));
