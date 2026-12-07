@@ -446,9 +446,9 @@ export default function App() {
         {tab === "approvals" ? (
           <div className="grid">
             <p className="meta">
-              Approvals are manual (PO/admin only). Completing a task only creates a pending gate —
-              nothing is auto-approved. Use Approve, or Approve &amp; next stage when you want the next
-              BMAD role to get work.
+              Manual admin gate only. When an agent finishes, a <strong>pending</strong> row appears —
+              it is never auto-approved. Click <strong>Approve &amp; next stage</strong> here to approve
+              and hand work to the next BMAD role.
             </p>
             {rows.approvals.map((item) => (
               <article className="card" key={item.id}>
@@ -462,13 +462,6 @@ export default function App() {
                   <span className={badgeClass(item.status)}>{item.status}</span>
                   {item.status === "pending" || item.status === "held" ? (
                     <>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => decide(item.id, "approved", { advanceNextStage: false })}
-                      >
-                        Approve
-                      </button>
                       <button
                         type="button"
                         disabled={busy}

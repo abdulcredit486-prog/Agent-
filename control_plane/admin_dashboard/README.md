@@ -72,10 +72,10 @@ So the tester laptop can `list_tasks` / `claim_task` after you publish with role
 1. Agent claims/completes the Crew-Sync task.  
 2. Bridge auto-creates a **pending** approval (or agent calls `request-approval`).  
 3. Admin on **Approvals** (manual only — nothing auto-approves; PO/admin JWT required):
-   - **Approve** — record admin approval; does **not** send next stage  
-   - **Approve & next stage** — approval + publish next BMAD role task  
+   - **Approve & next stage** — only dashboard path that approves and sends next BMAD role  
    - **Hold** — pause  
-   - **Reject** — block; no next stage
+   - **Reject** — block; no next stage  
+   Direct API/RLS updates can no longer mark approvals approved.
 
 ## Seed login
 
