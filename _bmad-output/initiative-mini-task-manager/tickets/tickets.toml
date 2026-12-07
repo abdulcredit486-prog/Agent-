@@ -1,0 +1,17 @@
+# Initiative Epic Map for initiative-mini-task-manager (adopted verbatim from PRD)
+# Table order is build order.
+
+[[epic]]
+id = 1
+slug = "epic-task-creation-and-listing"
+title = "Task creation, listing, and live counts"
+description = "A user opens the web app, creates tasks persisted in SQLite, views all tasks across reloads, and sees live pending and completed task counts."
+covers = ["R1"]
+
+[[epic]]
+id = 2
+slug = "epic-task-lifecycle-management"
+title = "Task editing, completion, and deletion"
+description = "A user updates task details, marks tasks completed or pending, and deletes tasks with SQLite persistence and exact live count updates."
+covers = ["R2"]
+after = [{ epic = 1, needs = "SQLite tasks schema, FastAPI app factory, GET/POST /api/tasks, static UI shell, and live count bar" }]

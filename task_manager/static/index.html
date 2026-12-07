@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mini Task Manager</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <main class="container">
+    <header class="app-header">
+      <h1>Mini Task Manager</h1>
+      <p class="subtitle">Capture tasks and keep track of your work.</p>
+    </header>
+
+    <section class="summary-bar" aria-label="Task summary">
+      <dl id="task-summary" class="summary-grid" aria-live="polite">
+        <div class="summary-item summary-total">
+          <dt>Total</dt>
+          <dd id="count-total">0</dd>
+        </div>
+        <div class="summary-item summary-pending">
+          <dt>Pending</dt>
+          <dd id="count-pending">0</dd>
+        </div>
+        <div class="summary-item summary-completed">
+          <dt>Completed</dt>
+          <dd id="count-completed">0</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="card create-section" aria-labelledby="create-heading">
+      <h2 id="create-heading">New Task</h2>
+      <form id="task-form" novalidate>
+        <div class="form-field">
+          <label for="task-title">Title <span class="required-mark" aria-hidden="true">*</span></label>
+          <input
+            id="task-title"
+            name="title"
+            type="text"
+            placeholder="e.g., Buy groceries"
+            autocomplete="off"
+          />
+        </div>
+        <div class="form-field">
+          <label for="task-description">Description <span class="optional-mark">(optional)</span></label>
+          <textarea
+            id="task-description"
+            name="description"
+            rows="3"
+            placeholder="Add extra context..."
+          ></textarea>
+        </div>
+        <div id="form-error" class="error-banner" role="alert" hidden></div>
+        <div class="form-actions">
+          <button type="submit" id="submit-btn" class="btn-primary">Add Task</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card tasks-section" aria-labelledby="tasks-heading">
+      <h2 id="tasks-heading">Tasks</h2>
+      <div id="list-error" class="error-banner" role="alert" hidden></div>
+      <p id="status-announcement" class="sr-only" aria-live="polite"></p>
+      <p id="empty-state" class="empty-state" hidden>No tasks yet. Create your first task above.</p>
+      <ul id="task-list" class="task-list" aria-live="polite"></ul>
+    </section>
+  </main>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

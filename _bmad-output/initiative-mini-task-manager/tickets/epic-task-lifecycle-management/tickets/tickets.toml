@@ -1,0 +1,50 @@
+# Stories for E02: Task editing, completion, and deletion
+# Table order is build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "Update existing task title and description"
+description = "A user edits an existing task's title and description in the UI or via API, with validation and SQLite persistence across reloads."
+verify = "Edit an existing task's title and description in the UI, save, reload the browser, and confirm the updated text persists while blank edits are rejected; Pytest update tests pass."
+covers = ["R1", "R4"]
+after = ["1.1"]
+hitl = false
+risk = "low"
+references = [
+  "architecture — _bmad-output/initiative-mini-task-manager/arch-spine-mini-task-manager/arch-spine-mini-task-manager.md (AD-2, AD-4, AD-5)",
+  "architecture — _bmad-output/initiative-mini-task-manager/arch-spine-mini-task-manager/contract.yaml"
+]
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Mark tasks as completed and toggle status"
+description = "A user marks a pending task as completed (or toggles it back to pending) in the UI or API, persisting completion status and updating pending and completed counts immediately."
+verify = "Mark a pending task completed in the UI, verify visual completed styling and count change (pending -1, completed +1), reload to confirm persistence, and toggle back to pending; Pytest completion tests pass."
+covers = ["R2", "R4"]
+after = ["1.2", 1]
+hitl = false
+risk = "low"
+references = [
+  "architecture — _bmad-output/initiative-mini-task-manager/arch-spine-mini-task-manager/arch-spine-mini-task-manager.md (AD-2, AD-3, AD-4, AD-5)",
+  "architecture — _bmad-output/initiative-mini-task-manager/arch-spine-mini-task-manager/contract.yaml"
+]
+refine = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "Delete tasks permanently with live count sync"
+description = "A user deletes any pending or completed task in the UI after confirming in a confirmation dialog (or via API), removing it from SQLite and immediately decrementing the matching pending or completed count."
+verify = "Click Delete and cancel the dialog (task stays); click Delete and confirm for one pending and one completed task, verify both disappear immediately with exact count decrements, reload to confirm absence, and verify 404 on unknown ID; Pytest delete tests pass."
+covers = ["R3", "R4"]
+after = ["1.2", 2]
+hitl = false
+risk = "low"
+references = [
+  "architecture — _bmad-output/initiative-mini-task-manager/arch-spine-mini-task-manager/arch-spine-mini-task-manager.md (AD-2, AD-3, AD-4, AD-5)",
+  "architecture — _bmad-output/initiative-mini-task-manager/arch-spine-mini-task-manager/contract.yaml"
+]
+refine = true

@@ -1,0 +1,228 @@
+openapi: 3.1.0
+info:
+  title: Mini Task Management Application API
+  version: 1.0.0
+  description: Local-first REST API for creating, viewing, updating, completing, and deleting tasks with live pending/completed counts.
+
+paths:
+  /api/tasks:
+    get:
+      summary: List all tasks with pending and completed counts
+      operationId: listTasks
+      responses:
+        "200":
+          description: Task list and live summary counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskListResponse"
+    post:
+      summary: Create a new pending task
+      operationId: createTask
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaskCreate"
+      responses:
+        "201":
+          description: Created task
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskResponse"
+        "422":
+          description: Validation error (e.g., blank or oversized title)
+
+  /api/tasks/{task_id}:
+    parameters:
+      - name: task_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 9223372036854775807
+    get:
+      summary: Fetch a single task by ID
+      operationId: getTask
+      responses:
+        "200":
+          description: Found task
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskResponse"
+        "404":
+          description: Task not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Validation error (invalid or out-of-range task_id)
+    patch:
+      summary: Update a task's title, description, and/or completion status
+      description: >
+        Applies any subset of title, description, and completed (rejecting unknown keys).
+        An identical-value request returns the stored row without rewriting updated_at or completed_at.
+      operationId: updateTask
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaskUpdate"
+      responses:
+        "200":
+          description: Updated task
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskResponse"
+        "404":
+          description: Task not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Validation error (e.g., empty update, blank title, unknown key, or invalid task_id)
+    delete:
+      summary: Permanently delete a task
+      operationId: deleteTask
+      responses:
+        "204":
+          description: Task deleted
+        "404":
+          description: Task not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Validation error (invalid or out-of-range task_id)
+
+  /api/tasks/{task_id}/complete:
+    parameters:
+      - name: task_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 9223372036854775807
+    patch:
+      summary: Set a task's completion status explicitly (defaults to completed=true)
+      description: >
+        Sets completed to the target boolean (omitted body defaults to true). Rejects unknown keys
+        and leaves updated_at and completed_at unchanged when the target matches the stored state.
+      operationId: completeTask
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaskCompleteRequest"
+      responses:
+        "200":
+          description: Task with updated completion state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskResponse"
+        "404":
+          description: Task not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Validation error (e.g., invalid task_id, unknown key, or non-boolean completed)
+
+components:
+  schemas:
+    TaskCreate:
+      type: object
+      required: [title]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Trimmed non-empty task title
+        description:
+          type: string
+          maxLength: 1000
+          default: ""
+    TaskUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 1000
+        completed:
+          type: boolean
+    TaskCompleteRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        completed:
+          type: boolean
+          default: true
+    ErrorResponse:
+      type: object
+      required: [detail]
+      properties:
+        detail:
+          type: string
+    TaskResponse:
+      type: object
+      required: [id, title, description, completed, created_at, updated_at, completed_at]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        description:
+          type: string
+        completed:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        completed_at:
+          type: [string, "null"]
+          format: date-time
+    TaskCounts:
+      type: object
+      required: [pending, completed, total]
+      properties:
+        pending:
+          type: integer
+          minimum: 0
+        completed:
+          type: integer
+          minimum: 0
+        total:
+          type: integer
+          minimum: 0
+    TaskListResponse:
+      type: object
+      required: [tasks, counts]
+      properties:
+        tasks:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaskResponse"
+        counts:
+          $ref: "#/components/schemas/TaskCounts"

@@ -1,0 +1,15 @@
+.befall/
+.venv/
+todos.json
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+__pycache__/
+.pytest_cache/
+.cursor/
+.agents/
+.env
+control_plane/.env
+*.pem
+

@@ -1,0 +1,678 @@
+openapi: 3.1.0
+info:
+  title: BMAD Control API
+  version: 0.1.0
+  description: >
+    Control-plane REST API for assignments, approvals, workflow tasks,
+    monitoring/health, and audit. Backed by Supabase PostgreSQL.
+servers:
+  - url: http://localhost:8080
+    description: Local Control API
+  - url: https://CONTROL_API_PUBLIC_URL
+    description: Cloud Run (placeholder)
+
+paths:
+  /health:
+    get:
+      summary: Liveness probe
+      operationId: getLiveness
+      tags: [health]
+      responses:
+        "200":
+          description: Service is up
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LivenessResponse"
+
+  /api/health:
+    get:
+      summary: Aggregated subject health
+      operationId: listHealth
+      tags: [health]
+      responses:
+        "200":
+          description: Health rows
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                additionalProperties: false
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/HealthRecord"
+
+  /api/assignments:
+    get:
+      summary: List assignments
+      operationId: listAssignments
+      tags: [assignments]
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/AssignmentStatus"
+      responses:
+        "200":
+          description: Assignment list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                additionalProperties: false
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Assignment"
+    post:
+      summary: Create assignment
+      operationId: createAssignment
+      tags: [assignments]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssignmentCreate"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Assignment"
+        "422":
+          description: Validation error
+
+  /api/assignments/{assignment_id}:
+    parameters:
+      - $ref: "#/components/parameters/AssignmentId"
+    get:
+      summary: Get assignment
+      operationId: getAssignment
+      tags: [assignments]
+      responses:
+        "200":
+          description: Found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Assignment"
+        "404":
+          description: Not found
+    patch:
+      summary: Update assignment
+      operationId: updateAssignment
+      tags: [assignments]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssignmentUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Assignment"
+        "404":
+          description: Not found
+        "422":
+          description: Validation error
+
+  /api/tasks:
+    get:
+      summary: List workflow tasks
+      operationId: listControlTasks
+      tags: [tasks]
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/TaskStatus"
+        - name: assignment_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Task list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                additionalProperties: false
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ControlTask"
+    post:
+      summary: Create workflow task
+      operationId: createControlTask
+      tags: [tasks]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ControlTaskCreate"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ControlTask"
+        "422":
+          description: Validation error
+
+  /api/tasks/{task_id}:
+    parameters:
+      - $ref: "#/components/parameters/TaskId"
+    get:
+      summary: Get workflow task
+      operationId: getControlTask
+      tags: [tasks]
+      responses:
+        "200":
+          description: Found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ControlTask"
+        "404":
+          description: Not found
+    patch:
+      summary: Update workflow task (status / claim)
+      operationId: updateControlTask
+      tags: [tasks]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ControlTaskUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ControlTask"
+        "404":
+          description: Not found
+        "422":
+          description: Validation error
+
+  /api/approvals:
+    get:
+      summary: List approvals
+      operationId: listApprovals
+      tags: [approvals]
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/ApprovalStatus"
+      responses:
+        "200":
+          description: Approval list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                additionalProperties: false
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Approval"
+    post:
+      summary: Request approval
+      operationId: createApproval
+      tags: [approvals]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApprovalCreate"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Approval"
+        "422":
+          description: Validation error
+
+  /api/approvals/{approval_id}:
+    parameters:
+      - $ref: "#/components/parameters/ApprovalId"
+    patch:
+      summary: Decide approval (approve / reject)
+      operationId: decideApproval
+      tags: [approvals]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApprovalDecision"
+      responses:
+        "200":
+          description: Decided
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Approval"
+        "404":
+          description: Not found
+        "409":
+          description: Already decided
+        "422":
+          description: Validation error
+
+  /api/audit:
+    get:
+      summary: Recent audit events
+      operationId: listAudit
+      tags: [audit]
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        "200":
+          description: Audit page
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                additionalProperties: false
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AuditEvent"
+
+  /api/laptops:
+    get:
+      summary: List registered laptops
+      operationId: listLaptops
+      tags: [laptops]
+      responses:
+        "200":
+          description: Laptop list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                additionalProperties: false
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Laptop"
+
+components:
+  parameters:
+    AssignmentId:
+      name: assignment_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    TaskId:
+      name: task_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    ApprovalId:
+      name: approval_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  schemas:
+    LivenessResponse:
+      type: object
+      required: [status]
+      additionalProperties: false
+      properties:
+        status:
+          type: string
+          enum: [ok]
+
+    AssignmentStatus:
+      type: string
+      enum: [draft, active, completed, cancelled]
+
+    TaskStatus:
+      type: string
+      enum: [open, claimed, blocked, done, cancelled]
+
+    ApprovalStatus:
+      type: string
+      enum: [pending, approved, rejected]
+
+    BmadRole:
+      type: string
+      enum: [po, ba, developer, tester, admin]
+
+    HealthStatus:
+      type: string
+      enum: [ok, degraded, down]
+
+    HealthSubjectType:
+      type: string
+      enum: [agent, service, laptop]
+
+    Assignment:
+      type: object
+      required:
+        [id, title, description, status, created_at, updated_at]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+        assignee_user_id:
+          type: string
+          format: uuid
+          nullable: true
+        role:
+          allOf:
+            - $ref: "#/components/schemas/BmadRole"
+          nullable: true
+        status:
+          $ref: "#/components/schemas/AssignmentStatus"
+        created_by:
+          type: string
+          format: uuid
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    AssignmentCreate:
+      type: object
+      required: [title]
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          minLength: 1
+        description:
+          type: string
+          default: ""
+        assignee_user_id:
+          type: string
+          format: uuid
+        role:
+          $ref: "#/components/schemas/BmadRole"
+        status:
+          $ref: "#/components/schemas/AssignmentStatus"
+
+    AssignmentUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          minLength: 1
+        description:
+          type: string
+        assignee_user_id:
+          type: string
+          format: uuid
+          nullable: true
+        role:
+          allOf:
+            - $ref: "#/components/schemas/BmadRole"
+          nullable: true
+        status:
+          $ref: "#/components/schemas/AssignmentStatus"
+
+    ControlTask:
+      type: object
+      required:
+        [id, key, title, description, status, created_at, updated_at]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        assignment_id:
+          type: string
+          format: uuid
+          nullable: true
+        key:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        status:
+          $ref: "#/components/schemas/TaskStatus"
+        claimed_by:
+          type: string
+          format: uuid
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    ControlTaskCreate:
+      type: object
+      required: [key, title]
+      additionalProperties: false
+      properties:
+        key:
+          type: string
+          minLength: 1
+        title:
+          type: string
+          minLength: 1
+        description:
+          type: string
+          default: ""
+        assignment_id:
+          type: string
+          format: uuid
+
+    ControlTaskUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          minLength: 1
+        description:
+          type: string
+        status:
+          $ref: "#/components/schemas/TaskStatus"
+        claimed_by:
+          type: string
+          format: uuid
+          nullable: true
+
+    Approval:
+      type: object
+      required: [id, status, reason, created_at]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        task_id:
+          type: string
+          format: uuid
+          nullable: true
+        assignment_id:
+          type: string
+          format: uuid
+          nullable: true
+        requested_by:
+          type: string
+          format: uuid
+          nullable: true
+        approver_user_id:
+          type: string
+          format: uuid
+          nullable: true
+        status:
+          $ref: "#/components/schemas/ApprovalStatus"
+        reason:
+          type: string
+        decided_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+
+    ApprovalCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        task_id:
+          type: string
+          format: uuid
+        assignment_id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          default: ""
+      description: At least one of task_id or assignment_id is required.
+
+    ApprovalDecision:
+      type: object
+      required: [status]
+      additionalProperties: false
+      properties:
+        status:
+          type: string
+          enum: [approved, rejected]
+        reason:
+          type: string
+          default: ""
+        approver_user_id:
+          type: string
+          format: uuid
+
+    AuditEvent:
+      type: object
+      required:
+        [id, action, resource_type, payload, created_at]
+      additionalProperties: false
+      properties:
+        id:
+          type: integer
+        actor_user_id:
+          type: string
+          format: uuid
+          nullable: true
+        actor_handle:
+          type: string
+          nullable: true
+        action:
+          type: string
+        resource_type:
+          type: string
+        resource_id:
+          type: string
+          nullable: true
+        payload:
+          type: object
+          additionalProperties: true
+        created_at:
+          type: string
+          format: date-time
+
+    HealthRecord:
+      type: object
+      required: [id, subject_type, subject_id, status, detail, reported_at]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        subject_type:
+          $ref: "#/components/schemas/HealthSubjectType"
+        subject_id:
+          type: string
+        status:
+          $ref: "#/components/schemas/HealthStatus"
+        detail:
+          type: object
+          additionalProperties: true
+        reported_at:
+          type: string
+          format: date-time
+
+    Laptop:
+      type: object
+      required: [id, user_id, hostname, created_at, updated_at]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        hostname:
+          type: string
+        label:
+          type: string
+          nullable: true
+        last_seen_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time

@@ -1,0 +1,18 @@
+# Minimal Supabase CLI config for control_plane/ as project workdir.
+# Canonical plan: _bmad-output/initiative-bmad-control-plane/plan-supabase-only.md
+# Tables live in schema control_plane (isolated from AI-Crew-Sync public.*).
+# PostgREST also has public.cp_* views until control_plane is in Exposed schemas.
+
+project_id = "bmad-control-plane"
+
+[api]
+enabled = true
+schemas = ["public", "control_plane"]
+extra_search_path = ["public", "extensions", "control_plane"]
+
+[db]
+major_version = 15
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
