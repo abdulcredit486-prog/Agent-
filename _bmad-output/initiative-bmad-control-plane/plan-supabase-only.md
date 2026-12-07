@@ -4,7 +4,7 @@
 **Status:** Canonical plan (replaces Netlify / GCP hosting choices)  
 **Phase progress:** Phase 0–6 **DONE** (initiative dry run complete)  
 **Live project:** `itqygswtsjuncikmykty` (schema + Edge Functions + Admin SPA + crew bridge)  
-**Dashboard UI:** local Vite `http://127.0.0.1:5173/` (Storage HTML URL is text/plain; backend remains Supabase)  
+**Dashboard UI:** **Netlify** (or local Vite). Storage HTML URL is text/plain/sandboxed — not a usable app host. Backend remains Supabase.  
 **E2E runbook:** [e2e-phase6-runbook.md](./e2e-phase6-runbook.md)  
 **Rule:** Implement **phase by phase**. After each phase, stop and wait for approval.
 
@@ -19,7 +19,7 @@
 | Auto REST API | Supabase PostgREST |
 | Live updates | Supabase Realtime |
 | Workflow orchestration | Supabase Edge Functions |
-| Admin Dashboard hosting | **Supabase** (static SPA in Storage + public URL / custom domain) |
+| Admin Dashboard hosting | **Netlify** (Vite SPA). Supabase Storage kept optional for artifacts only |
 | Agent coordination | AI-Crew-Sync MCP (local on Cursor laptops) |
 | BMAD roles / skills | Local via git (no BMAD Remote MCP) |
 
@@ -66,16 +66,11 @@
 
 ---
 
-## Why dashboard stays on Supabase (no Netlify)
+## Why the SPA UI is on Netlify (backend still Supabase)
 
-Supabase does not sell a separate “Netlify-like” product, but the SPA can still be **hosted entirely inside the Supabase project**:
+Supabase does **not** offer Netlify-style static hosting. Public Storage serves `.html` as `text/plain` with CSP sandbox, so browsers cannot run the admin SPA from a Storage URL. Edge HTML responses are similarly constrained.
 
-1. Build the React (or plain HTML/JS) admin app to static files.
-2. Upload to a **public Storage bucket** (e.g. `admin-dashboard`).
-3. Serve via the Storage public URL (and optional custom domain on that project).
-4. Optional Edge Function `spa-router` rewrites deep links to `index.html`.
-
-Dev loop: run the SPA locally against the same Supabase project; production assets live in Storage.
+**Decision (post Phase 6):** host the Vite build on **Netlify**; keep Auth/DB/API/Realtime/Edge on Supabase. Local Vite remains valid for development. Storage bucket `admin-dashboard` is optional artifact backup only.
 
 ---
 

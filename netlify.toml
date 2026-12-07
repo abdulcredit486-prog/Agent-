@@ -1,0 +1,16 @@
+# Admin SPA only — Supabase remains Auth/DB/API host.
+# Set site env in Netlify UI (or CLI): VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY
+
+[build]
+  base = "control_plane/admin_dashboard"
+  command = "npm ci && npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# SPA fallback for client-side routes
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

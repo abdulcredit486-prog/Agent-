@@ -2,13 +2,13 @@
 
 Canonical plan: [plan-supabase-only.md](./plan-supabase-only.md).
 
-**No Netlify. No Google Cloud Control API.**
+**Admin SPA UI: Netlify. Backend: Supabase. No Google Cloud Control API.**
 
 ## Services
 
 | Component | Where | Notes |
 |---|---|---|
-| Admin Dashboard SPA | Supabase Storage (public bucket) | Build static assets; optional `spa-router` Edge Function |
+| Admin Dashboard SPA | Netlify | Vite build; env `VITE_SUPABASE_*`; see `netlify.toml` |
 | Auto REST | Supabase PostgREST | Tables under RLS |
 | Orchestration | Supabase Edge Functions | Multi-step workflow; service role in function only |
 | Auth / Realtime | Supabase | Login + live subscriptions |

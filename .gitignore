@@ -11,5 +11,9 @@ __pycache__/
 .agents/
 .env
 control_plane/.env
+control_plane/admin_dashboard/.env
+control_plane/admin_dashboard/dist/
+control_plane/admin_dashboard/node_modules/
 *.pem
+.netlify/
 

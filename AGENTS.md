@@ -37,7 +37,8 @@ Workspace holding two separate apps: `todo.py` (Python 3 stdlib CLI) and `task_m
 
 ## BMAD Control Plane (separate initiative)
 
-- Stack: **Supabase-only** (Postgres + PostgREST + Auth + Realtime + Edge Functions + Admin SPA in Storage) + **AI-Crew-Sync** MCP. No Netlify. No Google Cloud Control API.
+- Backend: **Supabase** (Postgres + PostgREST + Auth + Realtime + Edge Functions) + **AI-Crew-Sync** MCP. No Google Cloud Control API.
+- Admin SPA UI: **Netlify** (see root `netlify.toml` + `control_plane/admin_dashboard/README.md`); local Vite also OK. Storage HTML is not a usable app host.
 - Package: `control_plane/supabase/` for SQL; FastAPI under `control_plane/main.py` is frozen/superseded. Do not mix with `task_manager/`.
 - Architecture / plan: `_bmad-output/initiative-bmad-control-plane/plan-supabase-only.md`
 - Env template: `control_plane/.env.example` (never commit `.env`)

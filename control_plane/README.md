@@ -11,10 +11,10 @@ Isolated from `todo.py` and `task_manager/`.
 | Piece | Where |
 |---|---|
 | Data / Auth / REST / Realtime / Edge | Supabase |
-| Admin Dashboard | Supabase Storage (SPA) — Phase 4 |
+| Admin Dashboard UI | **Netlify** (Vite SPA) — see `admin_dashboard/README.md` |
 | Agent bus | AI-Crew-Sync MCP (local) |
 
-No Netlify. No Google Cloud Control API.
+No Google Cloud Control API. SPA host is Netlify because Supabase Storage cannot run HTML/JS as a website.
 
 ## Layout
 
@@ -24,7 +24,7 @@ control_plane/
   supabase/seed.sql       # Phase 1 — DONE
   supabase/README.md      # Apply / verify guide
   supabase/functions/     # Phase 3 Edge Functions — DONE
-  admin_dashboard/        # Phase 4 SPA — DONE (hosted in Storage bucket admin-dashboard)
+  admin_dashboard/        # Phase 4 SPA — Netlify host; Storage bucket optional backup
   bridge/                 # Phase 5 AI-Crew-Sync mirror CLI — DONE
   .env.example
   main.py                 # FROZEN — do not extend

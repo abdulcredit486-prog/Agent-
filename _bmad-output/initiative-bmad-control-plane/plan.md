@@ -3,7 +3,7 @@
 **Canonical plan:** [plan-supabase-only.md](./plan-supabase-only.md)  
 **E2E runbook:** [e2e-phase6-runbook.md](./e2e-phase6-runbook.md)
 
-**Stack:** Supabase-only hosting (Postgres, Auth, PostgREST, Realtime, Edge Functions). Admin UI via local Vite against Supabase (Storage HTML is sandboxed). AI-Crew-Sync local. No Netlify. No GCP.
+**Stack:** Supabase backend (Postgres, Auth, PostgREST, Realtime, Edge Functions). Admin UI on **Netlify** (or local Vite); Storage HTML is sandboxed and not used as the app URL. AI-Crew-Sync local. No GCP.
 
 **Status:** Phase 6 complete — initiative dry run **PASS**.
 
